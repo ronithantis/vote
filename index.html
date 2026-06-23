@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>קלפי דיגיטלית - כנסת בית הספר</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts for Rubik (very clean Hebrew font) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,300..900;1,300..900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Rubik', sans-serif;
+            background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%);
+            min-height: 100vh;
+        }
+        /* Custom Ballot hover & select animations */
+        .ballot-paper {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        .ballot-paper:hover {
+            transform: translateY(-8px) scale(1.02);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        /* Slot Drop Animation */
+        @keyframes insertBallot {
+            0% {
+                transform: translate(-50%, -100px) scale(1) rotate(0deg);
+                opacity: 1;
+            }
+            50% {
+                transform: translate(-50%, 0px) scale(0.8) rotate(2deg);
+                opacity: 0.8;
+            }
+            100% {
+                transform: translate(-50%, 150px) scale(0.2) rotate(-5deg);
+                opacity: 0;
+            }
+        }
+        .animate-drop {
+            animation: insertBallot 0.8s cubic-bezier(0.55, 0.055, 0.675, 0.19) forwards;
+        }
+        /* Confetti particle styling */
+        .confetti {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background-color: #f00;
+            border-radius: 50%;
+            animation: fall 3s linear infinite;
+        }
+        @keyframes fall {
+            0% { transform: translateY(-50px) rotate(0deg); }
+            100% { transform: translateY(100vh) rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="flex flex-col justify-between overflow-x-hidden antialiased">
+
+    <!-- Top Navigation / Header -->
+    <header class="bg-white/80 backdrop-blur-md border-b border-sky-100 py-4 px-6 shadow-sm">
+        <div class="max-w-6xl mx-auto flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <!-- Mini Coat of Arms -->
+                <div class="w-8 h-10 bg-blue-700 rounded-sm p-1 flex items-center justify-center shadow-sm">
+                    <svg viewBox="0 0 100 120" class="w-full h-full text-white fill-current">
+                        <path d="M10,10 L90,10 Q90,75 50,110 Q10,75 10,10 Z" />
+                        <path d="M40,90 L60,90 M43,85 L57,85 M46,80 L54,80 M50,80 L50,45" stroke="currentColor" stroke-width="4" fill="none"/>
+                        <path d="M50,45 Q50,65 26,40" stroke="currentColor" stroke-width="3.5" fill="none"/>
+                        <path d="M50,50 Q50,70 34,40" stroke="currentColor" stroke-width="3.5" fill="none"/>
+                        <path d="M50,55 Q50,75 42,40" stroke="currentColor" stroke-width="3.5" fill="none"/>
+                        <path d="M50,55 Q50,75 58,40" stroke="currentColor" stroke-width="3.5" fill="none"/>
+                        <path d="M50,50 Q50,70 66,40" stroke="currentColor" stroke-width="3.5" fill="none"/>
+                        <path d="M50,45 Q50,65 74,40" stroke="currentColor" stroke-width="3.5" fill="none"/>
+                        <circle cx="26" cy="38" r="2"/>
+                        <circle cx="34" cy="38" r="2"/>
+                        <circle cx="42" cy="38" r="2"/>
+                        <circle cx="50" cy="33" r="2"/>
+                        <circle cx="58" cy="38" r="2"/>
+                        <circle cx="66" cy="38" r="2"/>
+                        <circle cx="74" cy="38" r="2"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="font-black text-xl text-sky-950 tracking-tight">קלפי בית ספר דיגיטלית</h1>
+                    <p class="text-xs text-sky-700 font-medium" id="header-subtitle">בוחרים ומעצבים את המחר בדמוקרטיה</p>
+                </div>
+            </div>
+            
+            <!-- Quick Progress Stats (Hidden during initial setup) -->
+            <div id="header-stats-container" class="flex items-center gap-4 hidden">
+                <div class="text-left md:text-right hidden sm:block">
+                    <span class="text-xs text-sky-600 block">עד כה הצביעו:</span>
+                    <span id="vote-counter" class="font-bold text-lg text-sky-900">0 תלמידים</span>
+                </div>
+                
+                <!-- Pulsing hint next to the gear icon to guide the teacher -->
+                <div class="flex items-center gap-2">
+                    <span class="text-[11px] text-sky-700 font-bold bg-sky-100 border border-sky-200 px-2.5 py-1.5 rounded-xl hidden md:inline-block animate-pulse">
+                        סיימתם להצביע? למורה: לחץ כאן ⚙️
+                    </span>
+                    <button onclick="openTeacherAuthModal()" class="p-2 text-sky-600 hover:text-sky-950 hover:bg-sky-50 rounded-full transition-colors shadow-sm bg-white" title="ניהול ומעקב מורה - לחץ כאן לסיום והצגת תוצאות">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="w-6 h-6">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Dynamic Content Area -->
+    <main class="flex-grow max-w-6xl w-full mx-auto px-4 py-8 flex items-center justify-center">
+
+        <!-- SCREEN 0: NEW TEACHER SETUP GATEWAY -->
+        <div id="screen-setup" class="w-full max-w-2xl bg-white rounded-3xl shadow-xl border border-sky-100 p-8 text-right transition-all duration-300">
+            <div class="text-center mb-6">
+                <span class="inline-block px-4 py-1.5 bg-blue-100 text-blue-800 rounded-full font-bold text-sm mb-2">שלב הגדרת קלפי כיתתית</span>
+                <h2 class="text-3xl font-black text-sky-950">שלום מורה! נכין את הקלפי יחד</h2>
+                <p class="text-sky-600 text-sm mt-1">כל כיתה מגדירה את הקלפי שלה באופן עצמאי. זה לוקח 10 שניות.</p>
+            </div>
+
+            <div class="space-y-6">
+                <!-- Step 1: Teacher Security Code Generator -->
+                <div class="bg-sky-50 rounded-2xl p-5 border border-sky-100">
+                    <label class="block font-black text-sky-950 text-base mb-2">🔐 קוד ניהול הקלפי שלך (הוצע אוטומטית):</label>
+                    <p class="text-xs text-sky-700 mb-4">רשום/זכור את הקוד הבא. תצטרך אותו כדי לנעול את הקלפי ולצפות בתוצאות בתום ההצבעה.</p>
+                    
+                    <div class="flex flex-col sm:flex-row gap-4 items-center">
+                        <div class="text-center bg-white border-2 border-sky-200 rounded-xl px-6 py-3 w-full sm:w-auto">
+                            <span class="text-xs text-slate-400 block font-semibold">קוד שהופק:</span>
+                            <span id="setup-suggested-code" class="text-2xl font-black text-sky-800 tracking-widest">----</span>
+                        </div>
+                        <div class="w-full sm:flex-grow">
+                            <span class="text-xs text-slate-500 font-bold block mb-1">רוצה לשנות לקוד מותאם אישית?</span>
+                            <input id="setup-custom-code" type="text" maxlength="8" placeholder="הקלד קוד חדש כאן (אותיות או מספרים)" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 font-bold text-center focus:outline-none focus:ring-2 focus:ring-sky-500">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 2: Personalization -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block font-bold text-slate-700 text-sm mb-1">שם בית הספר (אופציונלי):</label>
+                        <input id="setup-school-name" type="text" placeholder="למשל: תיכון אלונים" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 text-sm mb-1">שם הכיתה (אופציונלי):</label>
+                        <input id="setup-class-name" type="text" placeholder="למשל: כיתה ט' 2" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                    </div>
+                </div>
+
+                <!-- Step 3: Explanation -->
+                <div class="bg-amber-50 border border-amber-100 rounded-xl p-4 flex gap-3 items-start text-amber-900 text-xs">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+                    </svg>
+                    <span>
+                        <strong>לתשומת לבך:</strong> ברגע שתלחץ על הפעלת הקלפי, קוד הניהול יוסתר ולא יוצג יותר על המסך. התלמידים יוכלו להתחיל להצביע בזה אחר זה בפרטיות ובסודיות.
+                    </span>
+                </div>
+
+                <!-- NEW: Integrated step-by-step operation guide for the teacher -->
+                <div class="border-t border-slate-100 pt-5">
+                    <h3 class="font-bold text-slate-800 text-sm mb-3 flex items-center gap-2">
+                        📋 מדריך מהיר להפעלת הקלפי בכיתה:
+                    </h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-slate-600">
+                        <div class="bg-sky-50/50 p-3 rounded-xl border border-sky-100/60">
+                            <strong class="text-sky-800 block mb-1">1. הגדרה והפעלה</strong>
+                            רשמו את הקוד המוצע (או שנו לקוד משלכם). הזינו כיתה ובית ספר, ולחצו על הכפתור הכחול למטה.
+                        </div>
+                        <div class="bg-sky-50/50 p-3 rounded-xl border border-sky-100/60">
+                            <strong class="text-sky-800 block mb-1">2. הצבעה שקטה</strong>
+                            התלמידים ניגשים למחשב אחד-אחד, בוחרים פתק בחשאי ומשלשלים לקלפי הדיגיטלית.
+                        </div>
+                        <div class="bg-sky-50/50 p-3 rounded-xl border border-sky-100/60">
+                            <strong class="text-sky-800 block mb-1">3. נעילה ותוצאות</strong>
+                            בסיום, לחצו על גלגל השיניים ⚙️ בראש המסך, הזינו את הקוד שלכם ולחצו "נעילת קלפי וחישוב תוצאות".
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action Launch Button -->
+                <button onclick="launchVoterFromSetup()" class="w-full py-4 bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-xl rounded-2xl shadow-lg hover:shadow-sky-300/50 transition-all flex items-center justify-center gap-3">
+                    הפעל את קלפי הכיתה כעת! 🔓
+                </button>
+            </div>
+        </div>
+        
+        <!-- SCREEN 1: Welcome & Bill Introduction -->
+        <div id="screen-welcome" class="hidden w-full max-w-2xl bg-white rounded-3xl shadow-xl border border-sky-100 p-8 text-center transition-all duration-300">
+            <span class="inline-block px-4 py-1.5 bg-sky-100 text-sky-800 rounded-full font-bold text-sm mb-6" id="welcome-badge">חקיקת תלמידים תשנ"ו</span>
+            
+            <h2 class="text-3xl font-black text-sky-950 mb-2">ברוכים הבאים לכנסת בית הספר!</h2>
+            <p class="text-sky-600 mb-8 max-w-md mx-auto" id="welcome-personalized-text">כעת תהיו אתם בית המחוקקים. לפניכם הצעת חוק חדשה ועליכם להכריע בקולכם.</p>
+            
+            <!-- Bill Display Card -->
+            <div class="bg-gradient-to-br from-sky-50 to-blue-50 border-2 border-dashed border-sky-200 rounded-2xl p-6 text-right mb-8">
+                <span class="text-xs text-sky-500 font-bold uppercase tracking-wider block mb-1">הצעת חוק חדשה על הפרק:</span>
+                <p class="text-xl font-bold text-slate-800 leading-relaxed">
+                    "חל איסור מוחלט על צילום במהלך טיולים ופעילויות מחוץ לבית הספר."
+                </p>
+                <div class="mt-4 pt-4 border-t border-sky-100 flex gap-2 items-start text-sky-700 text-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-sky-500 shrink-0 mt-0.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+                    </svg>
+                    <span><strong>חשבו רגע לפני שאתם מצביעים:</strong> האם החוק הזה מגן על התלמידים מפני פגיעה בפרטיות, או שהוא פוגע בזכויות ובחופש שלכם לתעד זיכרונות יפים?</span>
+                </div>
+            </div>
+
+            <button onclick="startVotingSession()" class="group relative w-full sm:w-auto px-12 py-5 bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-xl rounded-2xl shadow-lg hover:shadow-sky-300/50 transition-all duration-200">
+                <span class="flex items-center justify-center gap-3">
+                    אני מוכן להצביע!
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-6 h-6 transition-transform group-hover:-translate-x-1">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+                    </svg>
+                </span>
+            </button>
+        </div>
+
+        <!-- SCREEN 2: Voting Booth / Behind the Screen (פרגוד) -->
+        <div id="screen-booth" class="hidden w-full max-w-4xl transition-all duration-300">
+            
+            <!-- Beautiful 3D Cardboard Booth Header mimicking uploaded image booth -->
+            <div class="relative bg-[#a5f3fc]/20 border-2 border-sky-200 rounded-3xl p-6 mb-8 shadow-inner overflow-hidden">
+                <!-- Background folds/lines representing cardboard -->
+                <div class="absolute inset-y-0 left-1/4 w-0.5 bg-sky-200/50"></div>
+                <div class="absolute inset-y-0 right-1/4 w-0.5 bg-sky-200/50"></div>
+                
+                <div class="relative z-10 flex flex-col items-center text-center">
+                    <!-- Israel Coat of Arms SVG (State Emblem) -->
+                    <div class="w-20 h-24 bg-blue-800 border-2 border-white rounded-md p-2 shadow-md flex flex-col justify-between items-center mb-4">
+                        <svg viewBox="0 0 100 120" class="w-full h-[80%] text-white fill-current">
+                            <path d="M10,10 L90,10 Q90,75 50,110 Q10,75 10,10 Z" />
+                            <path d="M40,90 L60,90 M43,85 L57,85 M46,80 L54,80 M50,80 L50,45" stroke="currentColor" stroke-width="4.5" fill="none"/>
+                            <path d="M50,45 Q50,65 26,40" stroke="currentColor" stroke-width="3.5" fill="none"/>
+                            <path d="M50,50 Q50,70 34,40" stroke="currentColor" stroke-width="3.5" fill="none"/>
+                            <path d="M50,55 Q50,75 42,40" stroke="currentColor" stroke-width="3.5" fill="none"/>
+                            <path d="M50,55 Q50,75 58,40" stroke="currentColor" stroke-width="3.5" fill="none"/>
+                            <path d="M50,50 Q50,70 66,40" stroke="currentColor" stroke-width="3.5" fill="none"/>
+                            <path d="M50,45 Q50,65 74,40" stroke="currentColor" stroke-width="3.5" fill="none"/>
+                            <circle cx="26" cy="38" r="2.5"/>
+                            <circle cx="34" cy="38" r="2.5"/>
+                            <circle cx="42" cy="38" r="2.5"/>
+                            <circle cx="50" cy="33" r="2.5"/>
+                            <circle cx="58" cy="38" r="2.5"/>
+                            <circle cx="66" cy="38" r="2.5"/>
+                            <circle cx="74" cy="38" r="2.5"/>
+                        </svg>
+                        <span class="text-[9px] font-bold text-white tracking-widest">ישראל</span>
+                    </div>
+                    <span class="text-xs font-bold text-sky-800 tracking-wider mb-1" id="booth-sub-banner">מדינת ישראל • ועדת הבחירות לבית הספר</span>
+                    <h3 class="text-2xl font-black text-sky-950">מאחורי הפרגוד - בחר פתק אחד בלבד!</h3>
+                </div>
+            </div>
+
+            <!-- Ballot Selection Deck -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-3xl mx-auto">
+                
+                <!-- Card 1: IN FAVOR (בעד) -->
+                <button onclick="selectBallot('in_favor')" class="ballot-paper bg-white rounded-2xl p-8 border border-slate-200 text-center flex flex-col items-center justify-between min-h-[280px] group">
+                    <span class="text-xs font-bold text-sky-600 bg-sky-50 px-3 py-1 rounded-full mb-4">תומך בהצעה</span>
+                    <div class="text-6xl font-black text-slate-800 mb-4 select-none tracking-tight">כן</div>
+                    <div class="mt-auto">
+                        <p class="font-bold text-slate-700 text-lg">בעד החוק</p>
+                        <p class="text-xs text-slate-400 mt-1">אני תומך באיסור הצילום</p>
+                    </div>
+                </button>
+
+                <!-- Card 2: AGAINST (נגד) -->
+                <button onclick="selectBallot('against')" class="ballot-paper bg-white rounded-2xl p-8 border border-slate-200 text-center flex flex-col items-center justify-between min-h-[280px] group">
+                    <span class="text-xs font-bold text-rose-600 bg-rose-50 px-3 py-1 rounded-full mb-4">מתנגד להצעה</span>
+                    <div class="text-6xl font-black text-slate-800 mb-4 select-none tracking-tight">לא</div>
+                    <div class="mt-auto">
+                        <p class="font-bold text-slate-700 text-lg">נגד החוק</p>
+                        <p class="text-xs text-slate-400 mt-1">אני מתנגד לאיסור הצילום</p>
+                    </div>
+                </button>
+
+                <!-- Card 3: ABSTAIN (נמנע) -->
+                <button onclick="selectBallot('abstain')" class="ballot-paper bg-white rounded-2xl p-8 border border-slate-200 text-center flex flex-col items-center justify-between min-h-[280px] group">
+                    <span class="text-xs font-bold text-slate-500 bg-slate-50 px-3 py-1 rounded-full mb-4">נמנע מהצבעה</span>
+                    <div class="text-6xl font-black text-slate-300 mb-4 select-none tracking-tight">לבן</div>
+                    <div class="mt-auto">
+                        <p class="font-bold text-slate-700 text-lg">נמנע</p>
+                        <p class="text-xs text-slate-400 mt-1">לא מכריע / פתק לבן</p>
+                    </div>
+                </button>
+
+            </div>
+
+            <!-- Cancel Button -->
+            <div class="text-center mt-8">
+                <button onclick="goToScreen('screen-welcome')" class="text-sky-700 hover:text-sky-950 font-bold text-sm underline underline-offset-4">
+                    חזרה למסך הבית
+                </button>
+            </div>
+        </div>
+
+        <!-- SCREEN 3: The Ballot Box Insertion (תיבת קלפי) -->
+        <div id="screen-box" class="hidden w-full max-w-2xl text-center transition-all duration-300">
+            <h3 class="text-2xl font-black text-sky-950 mb-2">הרגע המכריע: שלשלו את הפתק לקלפי</h3>
+            <p class="text-sky-600 mb-8">לחצו על הפתק שבחרתם כדי להשחיל אותו פנימה אל תוך התיבה הכחולה.</p>
+
+            <!-- Box Container -->
+            <div class="relative w-full max-w-md mx-auto aspect-square flex flex-col items-center justify-center">
+                
+                <!-- Floating Chosen Ballot -->
+                <div id="floating-ballot" onclick="performVoteDrop()" class="absolute z-30 cursor-pointer ballot-paper bg-white rounded-xl py-6 px-10 border border-slate-300 shadow-xl text-center flex flex-col items-center justify-center transition-all duration-300" style="top: 5%; left: 50%; transform: translateX(-50%);">
+                    <div id="floating-ballot-letters" class="text-4xl font-extrabold text-slate-800">כן</div>
+                    <div id="floating-ballot-text" class="text-xs font-bold text-slate-500 mt-2">בעד החוק</div>
+                    
+                    <!-- Pulsing Instruction Tag -->
+                    <span class="absolute -bottom-8 bg-sky-600 text-white text-[10px] font-bold px-2.5 py-1 rounded-full animate-bounce shadow-md">לחץ להשחלה! 👇</span>
+                </div>
+
+                <!-- 3D Ballot Box Graphic -->
+                <div class="w-72 h-72 bg-sky-500 rounded-3xl relative shadow-2xl border-4 border-sky-400 mt-24 flex flex-col items-center justify-between p-6">
+                    <!-- Lid Rim -->
+                    <div class="absolute -top-4 left-[-10px] right-[-10px] h-8 bg-sky-600 rounded-xl shadow-md border-b-2 border-sky-700 flex items-center justify-center">
+                        <!-- Slot -->
+                        <div class="w-40 h-2.5 bg-sky-950 rounded-full border border-sky-800 shadow-inner"></div>
+                    </div>
+
+                    <!-- Israel Symbol on Box -->
+                    <div class="w-28 h-32 bg-sky-600 border border-white rounded-md p-2 flex flex-col justify-between items-center shadow-md mx-auto my-auto mt-6">
+                        <svg viewBox="0 0 100 120" class="w-full h-[85%] text-white fill-current">
+                            <path d="M10,10 L90,10 Q90,75 50,110 Q10,75 10,10 Z" />
+                            <path d="M40,90 L60,90 M43,85 L57,85 M46,80 L54,80 M50,80 L50,45" stroke="currentColor" stroke-width="4.5" fill="none"/>
+                            <path d="M50,45 Q50,65 26,40" stroke="currentColor" stroke-width="3.5" fill="none"/>
+                            <path d="M50,50 Q50,70 34,40" stroke="currentColor" stroke-width="3.5" fill="none"/>
+                            <path d="M50,55 Q50,75 42,40" stroke="currentColor" stroke-width="3.5" fill="none"/>
+                            <path d="M50,55 Q50,75 58,40" stroke="currentColor" stroke-width="3.5" fill="none"/>
+                            <path d="M50,50 Q50,70 66,40" stroke="currentColor" stroke-width="3.5" fill="none"/>
+                            <path d="M50,45 Q50,65 74,40" stroke="currentColor" stroke-width="3.5" fill="none"/>
+                            <circle cx="26" cy="38" r="2.5"/>
+                            <circle cx="34" cy="38" r="2.5"/>
+                            <circle cx="42" cy="38" r="2.5"/>
+                            <circle cx="50" cy="33" r="2.5"/>
+                            <circle cx="58" cy="38" r="2.5"/>
+                            <circle cx="66" cy="38" r="2.5"/>
+                            <circle cx="74" cy="38" r="2.5"/>
+                        </svg>
+                        <span class="text-[9px] font-bold text-white tracking-widest leading-none">ישראל</span>
+                    </div>
+
+                    <!-- Safe Lock -->
+                    <div class="w-6 h-8 bg-slate-300 rounded border border-slate-400 flex items-center justify-center shadow-md mb-2">
+                        <div class="w-2 h-4 bg-slate-700 rounded-full"></div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- SCREEN 4: Success Transition Screen (הצבעתך התקבלה!) -->
+        <div id="screen-success" class="hidden w-full max-w-md bg-white rounded-3xl shadow-xl border border-sky-100 p-8 text-center transition-all duration-300">
+            <div class="w-20 h-20 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-6 shadow-md animate-pulse">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="3" stroke="currentColor" class="w-10 h-10">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                </svg>
+            </div>
+            
+            <h3 class="text-2xl font-black text-sky-950 mb-2">הצבעתך נרשמה בהצלחה!</h3>
+            <p class="text-sky-600 mb-6">הפתק הוכנס בהצלחה לתוך תיבת הקלפי ונשמר בסודיות מוחלטת.</p>
+            
+            <span class="text-xs text-slate-400 block mb-2">הקלפי מוכנה כעת למצביע הבא בתור</span>
+            <div class="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
+                <div id="success-progress" class="bg-sky-600 h-1.5 rounded-full transition-all duration-100" style="width: 100%"></div>
+            </div>
+        </div>
+
+        <!-- SCREEN 5: Results Screen (תוצאות הבחירות) -->
+        <div id="screen-results" class="hidden w-full max-w-4xl transition-all duration-300">
+            
+            <div id="confetti-container" class="absolute inset-0 pointer-events-none overflow-hidden z-10"></div>
+            
+            <div class="bg-white rounded-3xl shadow-xl border border-sky-100 p-8 text-center relative z-20">
+                <span class="inline-block px-4 py-1.5 bg-sky-100 text-sky-800 rounded-full font-bold text-sm mb-4" id="results-badge">תוצאות רשמיות של כנסת בית הספר</span>
+                <h2 class="text-3xl font-black text-sky-950 mb-2">הכרעת המחוקקים של בית הספר</h2>
+                <p class="text-sky-600 mb-8 max-w-md mx-auto">להלן תוצאות הבחירות לחוק: "איסור צילום במהלך טיולים ופעילויות מחוץ לבית הספר".</p>
+
+                <!-- Total Voter Badge -->
+                <div class="inline-flex items-center gap-3 bg-sky-50 px-6 py-3 rounded-2xl mb-8 border border-sky-100">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-6 h-6 text-sky-600">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.109A11.386 11.386 0 0110.089 21c-2.243 0-4.352-.64-6.136-1.75a4.125 4.125 0 017.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.109A11.386 11.386 0 0012 14c-.114 0-.228.005-.34.014m0 0a5.215 5.215 0 011.053-.14c1.512-.035 2.563-.306 2.975-.65M11.66 14.014c-.113 0-.228.005-.34.014m-.001 0a5.215 5.215 0 011.053-.14c1.512-.035 2.563-.306 2.975-.65M11.66 14.014a5.216 5.216 0 01.815-.014H12a11.386 11.386 0 00-6.136 1.751M12 10.5a3 3 0 11-6 0 3 3 0 016 0zm9-1.5a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                    <span class="text-sm font-bold text-sky-900">סה"כ קולות כשרים בקלפי: <span id="results-total-votes" class="text-xl font-black text-sky-600">0</span></span>
+                </div>
+
+                <!-- Chart & Stats Layout -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-center max-w-3xl mx-auto mb-10">
+                    
+                    <!-- Right: Numerical Stats and Percentages -->
+                    <div class="space-y-4 text-right">
+                        
+                        <!-- Progress In Favor -->
+                        <div>
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="font-bold text-slate-700">כן - בעד החוק</span>
+                                <span id="stat-percent-in-favor" class="text-sm font-black text-emerald-600">0%</span>
+                            </div>
+                            <div class="w-full bg-slate-100 rounded-full h-4 overflow-hidden shadow-inner">
+                                <div id="bar-in-favor" class="bg-gradient-to-l from-emerald-400 to-emerald-600 h-4 rounded-full transition-all duration-1000" style="width: 0%"></div>
+                            </div>
+                            <span class="text-xs text-slate-400" id="stat-count-in-favor">0 קולות</span>
+                        </div>
+
+                        <!-- Progress Against -->
+                        <div>
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="font-bold text-slate-700">לא - נגד החוק</span>
+                                <span id="stat-percent-against" class="text-sm font-black text-rose-600">0%</span>
+                            </div>
+                            <div class="w-full bg-slate-100 rounded-full h-4 overflow-hidden shadow-inner">
+                                <div id="bar-against" class="bg-gradient-to-l from-rose-400 to-rose-600 h-4 rounded-full transition-all duration-1000" style="width: 0%"></div>
+                            </div>
+                            <span class="text-xs text-slate-400" id="stat-count-against">0 קולות</span>
+                        </div>
+
+                        <!-- Progress Abstain -->
+                        <div>
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="font-bold text-slate-700">לבן - נמנעים</span>
+                                <span id="stat-percent-abstain" class="text-sm font-black text-slate-500">0%</span>
+                            </div>
+                            <div class="w-full bg-slate-100 rounded-full h-4 overflow-hidden shadow-inner">
+                                <div id="bar-abstain" class="bg-gradient-to-l from-slate-400 to-slate-500 h-4 rounded-full transition-all duration-1000" style="width: 0%"></div>
+                            </div>
+                            <span class="text-xs text-slate-400" id="stat-count-abstain">0 קולות</span>
+                        </div>
+
+                    </div>
+
+                    <!-- Left: Educational Message & Decision Banner -->
+                    <div class="bg-slate-50 border border-slate-200 rounded-3xl p-6 flex flex-col justify-between h-full text-right">
+                        <div>
+                            <h4 class="font-black text-slate-800 text-lg mb-2">סיכום הדמוקרטיה הכיתתית:</h4>
+                            <p class="text-slate-600 text-sm leading-relaxed mb-4">
+                                "בדמוקרטיה הרוב קובע, אבל מחוקקים טובים חושבים גם על הזכויות של המיעוט ועל ההשלכות של החוק." ⚖️🏛️
+                            </p>
+                        </div>
+                        <div class="pt-4 border-t border-slate-200/60">
+                            <span class="text-xs text-slate-400 block">ההכרעה הרשמית:</span>
+                            <span id="decision-badge" class="font-extrabold text-lg text-sky-800">החוק לא עבר</span>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Admin Action buttons at the bottom -->
+                <div class="flex flex-wrap justify-center gap-4 border-t border-sky-100 pt-8">
+                    <button onclick="resetSystem()" class="px-6 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition-all">
+                        אתחול המערכת מחדש 🔄
+                    </button>
+                    <button onclick="goToScreen('screen-welcome')" class="px-6 py-3 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl shadow-md transition-all">
+                        חזרה למסך פתיחה 🗳️
+                    </button>
+                </div>
+
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Footer / Education message always at bottom -->
+    <footer class="py-4 text-center text-xs text-sky-800/60 font-medium" id="footer-text">
+        נבנה בהשראת מערכת הבחירות הריבונית של מדינת ישראל • שמירה על ערכי הדמוקרטיה
+    </footer>
+
+
+    <!-- TEACHER CONTROL / AUTH MODAL -->
+    <div id="teacher-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-3xl w-full max-w-md shadow-2xl p-8 border border-slate-100 text-center animate-scaleUp">
+            <h3 class="text-xl font-black text-slate-800 mb-2">פאנל ניהול ומעקב מורה</h3>
+            <p class="text-xs text-slate-500 mb-6">למניעת פגיעה בהליך ההצבעה, הזן את סיסמת המורה שהוגדרה מראש</p>
+            
+            <div class="mb-4">
+                <input id="teacher-password" type="text" placeholder="הזן סיסמת מורה" class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 focus:outline-none text-center font-bold text-lg">
+                <p id="password-error" class="hidden text-rose-500 text-xs mt-1">סיסמה שגויה! אנא נסה שוב.</p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <button onclick="closeTeacherAuthModal()" class="py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition-colors">
+                    ביטול
+                </button>
+                <button onclick="verifyTeacherPassword()" class="py-3 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl transition-colors">
+                    כניסה לפאנל
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TEACHER OPTIONS MODAL (After successful auth) -->
+    <div id="teacher-panel" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-3xl w-full max-w-lg shadow-2xl p-8 border border-slate-100 text-right">
+            <div class="flex justify-between items-center mb-6">
+                <button onclick="closeTeacherPanel()" class="text-slate-400 hover:text-slate-800">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-6 h-6">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+                <h3 class="text-xl font-black text-slate-800">פאנל מורה: ניהול הבחירות</h3>
+            </div>
+
+            <!-- Current counts table -->
+            <div class="bg-slate-50 rounded-2xl p-4 mb-6 border border-slate-100">
+                <h4 class="font-bold text-sm text-slate-500 mb-3" id="panel-classroom-title">מצב הקולות הנוכחי בקלפי:</h4>
+                <div class="grid grid-cols-3 gap-3 text-center">
+                    <div class="bg-white p-3 rounded-xl border border-slate-200">
+                        <span class="text-xs text-slate-400 block">בעד החוק</span>
+                        <span id="panel-count-in-favor" class="text-lg font-black text-emerald-600">0</span>
+                    </div>
+                    <div class="bg-white p-3 rounded-xl border border-slate-200">
+                        <span class="text-xs text-slate-400 block">נגד החוק</span>
+                        <span id="panel-count-against" class="text-lg font-black text-rose-600">0</span>
+                    </div>
+                    <div class="bg-white p-3 rounded-xl border border-slate-200">
+                        <span class="text-xs text-slate-400 block">נמנע</span>
+                        <span id="panel-count-abstain" class="text-lg font-black text-slate-500">0</span>
+                    </div>
+                </div>
+                <div class="mt-3 text-center border-t border-slate-200/60 pt-3">
+                    <span class="text-xs text-slate-500 font-bold">סה"כ קולות: <span id="panel-count-total">0</span></span>
+                </div>
+            </div>
+
+            <!-- Management Buttons -->
+            <div class="space-y-3">
+                <button onclick="finishVotingAndShowResults()" class="w-full py-4 bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-black text-lg rounded-2xl shadow-md hover:shadow-emerald-200 hover:-translate-y-0.5 transition-all">
+                    נעילת קלפי וחישוב תוצאות רשמיות 🗳️📈
+                </button>
+                
+                <div class="grid grid-cols-2 gap-3">
+                    <button onclick="resetSystemFromPanel()" class="py-3 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold rounded-xl border border-rose-200 transition-colors">
+                        איפוס כל הקולות 🔄
+                    </button>
+                    <button onclick="closeTeacherPanel()" class="py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition-colors">
+                        המשך הצבעת כיתה
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- CUSTOM CONFIRM MODAL (Saves us from blocked iframe browser alerts) -->
+    <div id="confirm-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-[60] p-4">
+        <div class="bg-white rounded-3xl w-full max-w-md shadow-2xl p-8 border border-slate-100 text-center animate-scaleUp">
+            <!-- Warning icon -->
+            <div class="w-16 h-16 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-8 h-8">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+                </svg>
+            </div>
+            <h3 class="text-xl font-black text-slate-800 mb-3">שים לב: פעולה רגישה</h3>
+            <p id="confirm-message" class="text-sm text-slate-600 mb-6 leading-relaxed">האם אתה בטוח שברצונך לבצע פעולה זו?</p>
+            
+            <div class="grid grid-cols-2 gap-4">
+                <button onclick="handleConfirmResult(false)" class="py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition-colors">
+                    בטל
+                </button>
+                <button onclick="handleConfirmResult(true)" class="py-3 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl transition-colors">
+                    כן, בצע
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- AUDIO NOTIFICATION TOAST -->
+    <div id="toast" class="hidden fixed bottom-6 left-6 bg-slate-900 text-white px-6 py-3 rounded-2xl shadow-lg z-50 text-sm font-semibold transition-all">
+        הצבעה התקבלה
+    </div>
+
+    <script>
+        // System state in-memory
+        let votes = {
+            in_favor: 0,
+            against: 0,
+            abstain: 0
+        };
+
+        let selectedChoice = null;
+        let isTransitioning = false;
+
+        // Customization Configuration variables
+        let teacherPassword = "";
+        let schoolName = "";
+        let className = "";
+        
+        // Custom confirmation action cache
+        let confirmActionCallback = null;
+
+        // On window load - initialize setup logic
+        window.onload = function() {
+            // Generate a random 4-digit code as default suggestion
+            const randomCode = Math.floor(1000 + Math.random() * 9000).toString();
+            document.getElementById('setup-suggested-code').textContent = randomCode;
+            document.getElementById('setup-custom-code').value = randomCode;
+            
+            // Render setup gateway first
+            goToScreen('screen-setup');
+        };
+
+        // Activates and transitions system to Student Welcome stage
+        function launchVoterFromSetup() {
+            // Get values from setup inputs
+            let codeVal = document.getElementById('setup-custom-code').value.trim();
+            if (!codeVal) {
+                // If left empty, fallback to suggested
+                codeVal = document.getElementById('setup-suggested-code').textContent;
+            }
+            
+            teacherPassword = codeVal;
+            schoolName = document.getElementById('setup-school-name').value.trim();
+            className = document.getElementById('setup-class-name').value.trim();
+
+            // Personalize Title/Subtitles based on school and class
+            let mainHeaderSub = "בוחרים ומעצבים את המחר בדמוקרטיה";
+            let classDetailsBadgeText = 'חקיקת תלמידים תשנ"ו';
+            
+            if (schoolName || className) {
+                let nameParts = [];
+                if (schoolName) nameParts.push(schoolName);
+                if (className) nameParts.push(className);
+                
+                mainHeaderSub = `קלפי פעילה: ${nameParts.join(' • ')}`;
+                classDetailsBadgeText = `קלפי כיתתית - ${nameParts.join(' - ')}`;
+            }
+
+            document.getElementById('header-subtitle').textContent = mainHeaderSub;
+            document.getElementById('welcome-badge').textContent = classDetailsBadgeText;
+            document.getElementById('welcome-personalized-text').textContent = `כעת תהיו אתם בית המחוקקים ${className ? 'של כיתה ' + className : ''}. לפניכם הצעת חוק חדשה ועליכם להכריע בקולכם.`;
+            document.getElementById('results-badge').textContent = `תוצאות רשמיות ${schoolName ? 'של ' + schoolName : ''} ${className ? '(' + className + ')' : ''}`;
+            document.getElementById('panel-classroom-title').textContent = `מצב הקולות הנוכחי בקלפי ${className ? '(' + className + ')' : ''}:`;
+
+            // Display header statistics now that voting is set up
+            document.getElementById('header-stats-container').classList.remove('hidden');
+
+            // Initialize display stats
+            updateCounters();
+
+            // Go to welcome screen
+            goToScreen('screen-welcome');
+        }
+
+        // Start voting
+        function startVotingSession() {
+            goToScreen('screen-booth');
+        }
+
+        // On Selecting a Ballot from behind screen
+        function selectBallot(choice) {
+            selectedChoice = choice;
+            
+            // Populate details to the floating ballot in Screen 3
+            const floatLetters = document.getElementById('floating-ballot-letters');
+            const floatText = document.getElementById('floating-ballot-text');
+            
+            if (choice === 'in_favor') {
+                floatLetters.textContent = 'כן';
+                floatText.textContent = 'בעד החוק';
+            } else if (choice === 'against') {
+                floatLetters.textContent = 'לא';
+                floatText.textContent = 'נגד החוק';
+            } else {
+                floatLetters.textContent = 'לבן';
+                floatText.textContent = 'נמנע';
+            }
+
+            // Move to Screen 3 (Slot Insertion)
+            goToScreen('screen-box');
+        }
+
+        // Simulates dropping the selected ballot into the box slot
+        function performVoteDrop() {
+            if (isTransitioning) return;
+            isTransitioning = true;
+
+            const ballot = document.getElementById('floating-ballot');
+            
+            // Play physical paper swoop audio effect
+            playSwooshSound();
+
+            // Add CSS class for animation
+            ballot.classList.add('animate-drop');
+
+            // Save the vote
+            votes[selectedChoice]++;
+            updateCounters();
+
+            // Transition to Success feedback screen
+            setTimeout(() => {
+                goToScreen('screen-success');
+                ballot.classList.remove('animate-drop');
+                
+                // Animate progress bar in Success screen to simulate wait for next student
+                let progress = document.getElementById('success-progress');
+                progress.style.width = '100%';
+                
+                let duration = 3000; // 3 seconds screen time
+                let startTime = Date.now();
+                
+                let interval = setInterval(() => {
+                    let elapsed = Date.now() - startTime;
+                    let remaining = Math.max(0, 100 - (elapsed / duration) * 100);
+                    progress.style.width = remaining + '%';
+                    
+                    if (remaining <= 0) {
+                        clearInterval(interval);
+                        // Back to welcome screen
+                        goToScreen('screen-welcome');
+                        isTransitioning = false;
+                        selectedChoice = null;
+                    }
+                }, 50);
+
+            }, 800);
+        }
+
+        // Navigation Helper
+        function goToScreen(screenId) {
+            const screens = ['screen-setup', 'screen-welcome', 'screen-booth', 'screen-box', 'screen-success', 'screen-results'];
+            screens.forEach(s => {
+                document.getElementById(s).classList.add('hidden');
+            });
+            document.getElementById(screenId).classList.remove('hidden');
+        }
+
+        // Update stats and badge calculations
+        function updateCounters() {
+            const total = votes.in_favor + votes.against + votes.abstain;
+            document.getElementById('vote-counter').textContent = `${total} תלמידים`;
+            document.getElementById('results-total-votes').textContent = total;
+            document.getElementById('panel-count-total').textContent = total;
+
+            document.getElementById('panel-count-in-favor').textContent = votes.in_favor;
+            document.getElementById('panel-count-against').textContent = votes.against;
+            document.getElementById('panel-count-abstain').textContent = votes.abstain;
+        }
+
+        // Teacher Admin Modals
+        function openTeacherAuthModal() {
+            document.getElementById('teacher-password').value = '';
+            document.getElementById('password-error').classList.add('hidden');
+            document.getElementById('teacher-modal').classList.remove('hidden');
+        }
+
+        // Closes the lock screen modal
+        function closeTeacherAuthModal() {
+            document.getElementById('teacher-modal').classList.add('hidden');
+        }
+
+        // Verifies password entered against customized/suggested password
+        function verifyTeacherPassword() {
+            const pass = document.getElementById('teacher-password').value.trim();
+            if (pass === teacherPassword) {
+                closeTeacherAuthModal();
+                openTeacherPanel();
+            } else {
+                document.getElementById('password-error').classList.remove('hidden');
+            }
+        }
+
+        // Open options panel
+        function openTeacherPanel() {
+            updateCounters();
+            document.getElementById('teacher-panel').classList.remove('hidden');
+        }
+
+        // Close options panel
+        function closeTeacherPanel() {
+            document.getElementById('teacher-panel').classList.add('hidden');
+        }
+
+        // Finish voting and render graphical statistics
+        function finishVotingAndShowResults() {
+            closeTeacherPanel();
+            goToScreen('screen-results');
+            
+            const total = votes.in_favor + votes.against + votes.abstain;
+            
+            // Calculate percentages
+            const percentInFavor = total > 0 ? Math.round((votes.in_favor / total) * 100) : 0;
+            const percentAgainst = total > 0 ? Math.round((votes.against / total) * 100) : 0;
+            const percentAbstain = total > 0 ? Math.round((votes.abstain / total) * 100) : 0;
+
+            // Animate values
+            document.getElementById('stat-percent-in-favor').textContent = `${percentInFavor}%`;
+            document.getElementById('stat-percent-against').textContent = `${percentAgainst}%`;
+            document.getElementById('stat-percent-abstain').textContent = `${percentAbstain}%`;
+
+            document.getElementById('stat-count-in-favor').textContent = `${votes.in_favor} קולות`;
+            document.getElementById('stat-count-against').textContent = `${votes.against} קולות`;
+            document.getElementById('stat-count-abstain').textContent = `${votes.abstain} קולות`;
+
+            // Adjust Bar widths
+            document.getElementById('bar-in-favor').style.width = `${percentInFavor}%`;
+            document.getElementById('bar-against').style.width = `${percentAgainst}%`;
+            document.getElementById('bar-abstain').style.width = `${percentAbstain}%`;
+
+            // Decision Badge Logic
+            const decisionBadge = document.getElementById('decision-badge');
+            if (total === 0) {
+                decisionBadge.textContent = "אין עדיין הצבעות בקלפי";
+                decisionBadge.className = "font-extrabold text-lg text-slate-500";
+            } else if (votes.in_favor > votes.against) {
+                decisionBadge.textContent = "החוק עבר! הרוב תמך באיסור";
+                decisionBadge.className = "font-extrabold text-lg text-emerald-600";
+                triggerConfetti();
+            } else if (votes.against > votes.in_favor) {
+                decisionBadge.textContent = "החוק נדחה! התלמידים נגד האיסור";
+                decisionBadge.className = "font-extrabold text-lg text-rose-600";
+                triggerConfetti();
+            } else {
+                decisionBadge.textContent = "תיקו קולות! נדרש דיון נוסף";
+                decisionBadge.className = "font-extrabold text-lg text-amber-600";
+            }
+        }
+
+        // Custom Confirmation dialog helper
+        function showCustomConfirm(message, callback) {
+            confirmActionCallback = callback;
+            document.getElementById('confirm-message').textContent = message;
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        function handleConfirmResult(isConfirmed) {
+            document.getElementById('confirm-modal').classList.add('hidden');
+            if (isConfirmed && confirmActionCallback) {
+                confirmActionCallback();
+            }
+            confirmActionCallback = null;
+        }
+
+        // Full system restart back to initial setup gates
+        function resetSystem() {
+            showCustomConfirm("האם אתה בטוח שברצונך לאפס את כל קולות ההצבעה בקלפי זו ולהגדיר קוד מורה מחדש?", function() {
+                votes = { in_favor: 0, against: 0, abstain: 0 };
+                updateCounters();
+                
+                // Hide header info and re-trigger setup generator
+                document.getElementById('header-stats-container').classList.add('hidden');
+                const randomCode = Math.floor(1000 + Math.random() * 9000).toString();
+                document.getElementById('setup-suggested-code').textContent = randomCode;
+                document.getElementById('setup-custom-code').value = randomCode;
+                document.getElementById('setup-school-name').value = '';
+                document.getElementById('setup-class-name').value = '';
+                
+                goToScreen('screen-setup');
+            });
+        }
+
+        function resetSystemFromPanel() {
+            showCustomConfirm("האם לאפס את כל קולות ההצבעה בקלפי זו? המידע יימחק לחלוטין והמערכת תחזור לשלב ההגדרות!", function() {
+                votes = { in_favor: 0, against: 0, abstain: 0 };
+                updateCounters();
+                closeTeacherPanel();
+                
+                // Re-trigger setup generator
+                document.getElementById('header-stats-container').classList.add('hidden');
+                const randomCode = Math.floor(1000 + Math.random() * 9000).toString();
+                document.getElementById('setup-suggested-code').textContent = randomCode;
+                document.getElementById('setup-custom-code').value = randomCode;
+                document.getElementById('setup-school-name').value = '';
+                document.getElementById('setup-class-name').value = '';
+
+                goToScreen('screen-setup');
+            });
+        }
+
+        // Audio synthesizer using Web Audio API for a paper rustle/whish sound effect
+        function playSwooshSound() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                
+                // Low band noise generator simulating a slide
+                const bufferSize = ctx.sampleRate * 0.4;
+                const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = Math.random() * 2 - 1;
+                }
+                
+                const noise = ctx.createBufferSource();
+                noise.buffer = buffer;
+                
+                const filter = ctx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.setValueAtTime(400, ctx.currentTime);
+                filter.frequency.exponentialRampToValueAtTime(100, ctx.currentTime + 0.35);
+                filter.Q.value = 3.0;
+                
+                const gain = ctx.createGain();
+                gain.gain.setValueAtTime(0.3, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.35);
+                
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(ctx.destination);
+                
+                noise.start();
+                noise.stop(ctx.currentTime + 0.4);
+            } catch (e) {
+                console.log('Audio Context failed to start (interaction limitation or lack of support)');
+            }
+        }
+
+        // Simple pure JS/CSS Confetti simulation to celebrate the election final result
+        function triggerConfetti() {
+            const container = document.getElementById('confetti-container');
+            container.innerHTML = '';
+            
+            const colors = ['#38bdf8', '#fb7185', '#34d399', '#facc15', '#a78bfa'];
+            
+            for (let i = 0; i < 60; i++) {
+                const confetti = document.createElement('div');
+                confetti.classList.add('confetti');
+                
+                // Random position & speed
+                confetti.style.left = Math.random() * 100 + 'vw';
+                confetti.style.animationDelay = Math.random() * 2 + 's';
+                confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                confetti.style.transform = `scale(${Math.random() * 1.2 + 0.5})`;
+                
+                container.appendChild(confetti);
+            }
+        }
+    </script>
+</body>
+</html>
